@@ -1,0 +1,8 @@
+FROM maven:3.9-eclipse-temurin-17 AS build
+WORKDIR /app
+COPY . .
+RUN mvn -q -DskipTests package
+FROM eclipse-temurin:17-jre
+COPY --from=build /app/target/fixit.jar /fixit.jar
+ENV PORT=80
+CMD ["java","-jar","/fixit.jar"]

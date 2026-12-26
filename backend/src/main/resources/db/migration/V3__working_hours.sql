@@ -1,0 +1,4 @@
+ALTER TABLE provider_profiles
+  ADD work_days VARCHAR(20) NOT NULL DEFAULT '1,2,3,4,5,6,7',
+  ADD start_time TIME NOT NULL DEFAULT '09:00:00',
+  ADD end_time TIME NOT NULL DEFAULT '18:00:00';
