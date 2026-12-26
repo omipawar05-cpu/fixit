@@ -130,6 +130,14 @@ try {
     $saved = Api Get "/account" $cus.token
     Check "Address is saved" ($saved.address -eq "12 Test Street")
 
+    $job = @(Api Get "/bookings" $cus.token)[0]
+    Api Post "/complaints" $cus.token @{ bookingId = $job.id; message = "Test complaint" } | Out-Null
+    Refused "Customer cannot see all complaints" 403 { Api Get "/admin/complaints" $cus.token }
+    $all = Api Get "/admin/complaints" $admin.token
+    Api Put "/admin/complaints/$(@($all)[0].id)" $admin.token @{ response = "Looking into it" } | Out-Null
+    $own = Api Get "/complaints" $cus.token
+    Check "Complaint gets an admin reply" (@($own)[0].response -eq "Looking into it")
+
     if ($script:failed -eq 0) { Write-Host "ALL CHECKS PASSED" -ForegroundColor Green }
     else { Write-Host "$($script:failed) CHECK(S) FAILED" -ForegroundColor Red }
 }

@@ -3,6 +3,8 @@ import { Auth, Admin } from './Auth.jsx'
 import { Book } from './Booking.jsx'
 import { Dashboard } from './Dashboard.jsx'
 import { Account } from './Account.jsx'
+import { Faq, Complaints } from './Help.jsx'
+import { useRecent, Compare } from './Discover.jsx'
 import { Stars, ReviewList } from './Reviews.jsx'
 
 const API = (import.meta.env.VITE_API_URL || 'http://localhost:8080') + '/api'
@@ -77,26 +79,29 @@ export default function App() {
     call(`/favourites/${id}`, null, has ? 'DELETE' : 'PUT', user.token)
       .then(() => setFavs(f => has ? f.filter(x => x !== id) : [...f, id])).catch(() => {})
   }
+  const [recent, seen] = useRecent()
+  const [picked, setPicked] = useState([])
+  const [comparing, setComparing] = useState(false)
   const refresh = () => setTick(t => t + 1)
   const signIn = u => { localStorage.setItem('fixit', JSON.stringify(u)); setUser(u); setAuth(null); if (u.role !== 'CUSTOMER') window.location.hash = 'dashboard' }
   const signOut = () => { localStorage.removeItem('fixit'); setUser(null) }
 
   return <>
     <nav><a className="logo" href="#top">Fix<b>It</b></a>
-      <a href="#results">Find help</a><a href="#trust">Stay safe</a>{user && <a className="dashlink" href="#dashboard">Dashboard</a>}
+      <a href="#results">Find help</a><a href="#trust">Stay safe</a><a href="#help">Help</a>{user && <a className="dashlink" href="#dashboard">Dashboard</a>}
       {user ? <><span>{user.name}</span><button className="ghost" onClick={signOut}>Log out</button></>
         : <><button className="ghost" onClick={() => setAuth('login')}>Log in</button>
             <button onClick={() => setAuth('register')}>Sign up</button></>}</nav>
 
     {dash ? (user.role === 'ADMIN'
-      ? <><Admin token={user.token} onChange={refresh} onExpired={() => { signOut(); setAuth('login') }} /><section><Account token={user.token} /></section></>
+      ? <><Admin token={user.token} onChange={refresh} onExpired={() => { signOut(); setAuth('login') }} /><section><Complaints token={user.token} admin /><Account token={user.token} /></section></>
       : <Dashboard key={user.token} user={user} onReviewed={refresh} />) : <>
     <header id="top">
       <div>
         <h1>Something broke? Find who can fix it.</h1>
         <p>Find local repair people, see who is verified, then book a visit.</p>
         <label className="search">Your area or city
-          <input value={place} onChange={e => setPlace(e.target.value)} placeholder="Gokhale Nagar" />
+          <input value={place} onChange={e => setPlace(e.target.value)} list="places" placeholder="Gokhale Nagar" />
         </label>
         <a className="cta" href="#results">See who you can book</a>
       </div>
@@ -116,6 +121,10 @@ export default function App() {
         <label className="check"><input type="checkbox" checked={byRating} onChange={e => setByRating(e.target.checked)} /> Highest rated first</label>
       </div>
 
+      <datalist id="places">{[...new Set(list.flatMap(p => [p.area, p.city]))].map(x => <option key={x} value={x} />)}</datalist>
+      {recent.some(id => list.some(p => p.id === id)) && <p>Recently viewed: {recent.map(id => list.find(p => p.id === id)).filter(Boolean).map(p =>
+        <button key={p.id} className="ghost" onClick={() => setViewing(p)}>{p.name}</button>)}</p>}
+      {customer && picked.length > 1 && <button onClick={() => setComparing(true)}>Compare {picked.length} providers</button>}
       {state === 'loading' && <div className="grid">{[1, 2, 3].map(i => <div key={i} className="card skeleton" />)}</div>}
       {state === 'error' && <div className="empty"><p>Cannot reach the server. Check that the backend is running.</p><button onClick={refresh}>Try again</button></div>}
       {state === 'ok' && !shown.length && <div className="empty"><p>No matches here yet.</p>
@@ -129,12 +138,16 @@ export default function App() {
           <p>{p.reviewCount ? <><Stars n={p.rating} /> {p.rating.toFixed(1)} ({p.reviewCount})</> : 'No reviews yet'}</p>
           {customer && <button className="ghost" aria-pressed={favs.includes(p.id)} onClick={() => toggleFav(p.id)}>
             {favs.includes(p.id) ? '♥ Saved' : '♡ Save'}</button>}
-          <div className="actions">{p.reviewCount > 0 && <button className="ghost" onClick={() => setViewing(p)}>Reviews</button>}
+          {customer && <label className="check"><input type="checkbox" checked={picked.includes(p.id)}
+            disabled={!picked.includes(p.id) && picked.length === 3}
+            onChange={() => setPicked(x => x.includes(p.id) ? x.filter(i => i !== p.id) : [...x, p.id])} /> Compare</label>}
+          <div className="actions">{p.reviewCount > 0 && <button className="ghost" onClick={() => { seen(p.id); setViewing(p) }}>Reviews</button>}
             {p.verified && (!user || user.role === 'CUSTOMER') &&
-              <button onClick={() => user ? setBooking(p) : setAuth('login')}>Book</button>}</div>
+              <button onClick={() => user ? (seen(p.id), setBooking(p)) : setAuth('login')}>Book</button>}</div>
         </article>)}</div>}
     </main>
 
+    <Faq />
     <section id="trust">
       <h2>Before you let someone in</h2>
       <div className="grid">
@@ -147,6 +160,7 @@ export default function App() {
     <footer>FixIt, repair and service discovery</footer>
 
     {viewing && <ReviewList p={viewing} onClose={() => setViewing(null)} />}
+    {comparing && customer && <Compare people={list.filter(p => picked.includes(p.id))} token={user.token} onClose={() => setComparing(false)} />}
     {booking && user && <Book p={booking} token={user.token} onClose={() => setBooking(null)}
       onDone={() => { setBooking(null); refresh() }} />}
     {auth && <Auth start={auth} onClose={() => setAuth(null)} onDone={signIn} />}

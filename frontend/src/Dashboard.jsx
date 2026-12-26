@@ -3,6 +3,7 @@ import { call } from './App.jsx'
 import { ReviewForm } from './Reviews.jsx'
 import { Book } from './Booking.jsx'
 import { Account } from './Account.jsx'
+import { Complaints } from './Help.jsx'
 import { MyReviews, Notifications, Earnings } from './Extras.jsx'
 import { Services, Profile, Hours, BlockedDates } from './ProviderTools.jsx'
 
@@ -48,7 +49,7 @@ export function Dashboard({ user, onReviewed }) {
   const inTab = name => bookings.filter(b => TABS[name]?.includes(b.status))
   const done = bookings.filter(b => b.status === 'COMPLETED')
   const total = done.reduce((sum, b) => sum + b.price, 0)
-  const names = [...Object.keys(TABS), ...(provider ? ['Services', 'Profile', 'Earnings'] : []), 'Reviews', 'Notifications', 'Account']
+  const names = [...Object.keys(TABS), ...(provider ? ['Services', 'Profile', 'Earnings'] : []), 'Reviews', 'Notifications', 'Help', 'Account']
 
   return <section>
     <div className="bar"><h2>Hello, {user.name}</h2><button className="ghost" onClick={load}>Refresh</button></div>
@@ -62,7 +63,8 @@ export function Dashboard({ user, onReviewed }) {
       <button key={n} className="ghost" aria-pressed={tab === n} onClick={() => setTab(n)}>{n}{n === 'Notifications' && unread > 0 && ` (${unread} new)`}{TABS[n] && ` (${inTab(n).length})`}</button>)}</div>
     {error && <p className="error" role="alert">{error}</p>}
 
-    {tab === 'Reviews' ? <MyReviews token={user.token} provider={provider} />
+    {tab === 'Help' ? <Complaints token={user.token} bookings={bookings} />
+    : tab === 'Reviews' ? <MyReviews token={user.token} provider={provider} />
     : tab === 'Notifications' ? <Notifications token={user.token} onRead={() => setUnread(0)} />
     : tab === 'Earnings' ? <Earnings bookings={bookings} />
     : tab === 'Account' ? <Account token={user.token} />
