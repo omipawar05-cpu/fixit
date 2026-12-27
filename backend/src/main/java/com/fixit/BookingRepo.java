@@ -1,6 +1,5 @@
 package com.fixit;
 
-import jakarta.persistence.LockModeType;
 import java.util.*;
 import org.springframework.data.jpa.repository.*;
 
@@ -10,7 +9,6 @@ public interface BookingRepo extends JpaRepository<Booking, Long> {
 
     List<Booking> findByProviderIdAndStatusIn(Long providerId, List<Booking.Status> statuses);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select b from Booking b where b.id = ?1")
+    @Query(value = "select * from bookings where id = ?1 for update", nativeQuery = true)
     Optional<Booking> lock(Long id);
 }
